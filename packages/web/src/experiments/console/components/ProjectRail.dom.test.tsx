@@ -32,16 +32,25 @@ test('saved searches filter projects and persist across remounts', async () => {
     { id: '2', name: 'team/beta', path: '/beta', kind: 'folder', itemPacks: [] },
   ]);
   set(K.railAttention, { runs: [], stuck: [], entries: [], asks: [], degraded: [] });
+  let addRequests = 0;
   const render = async () => {
     const result = await mount(
       <MemoryRouter>
-        <ProjectRail onAddProject={() => {}} />
+        <ProjectRail
+          onAddProject={() => {
+            addRequests += 1;
+          }}
+        />
       </MemoryRouter>
     );
     unmount = result.unmount;
     return result.container;
   };
   let root = await render();
+  const addButton = root.querySelector<HTMLButtonElement>('button[aria-label="Add project"]')!;
+  expect(addButton.parentElement?.textContent).toBe('Projects2');
+  await act(async () => addButton.click());
+  expect(addRequests).toBe(1);
   const input = root.querySelector<HTMLInputElement>('input[aria-label="Filter projects"]')!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype, 'value')?.set?.call(
@@ -50,9 +59,8 @@ test('saved searches filter projects and persist across remounts', async () => {
     );
     input.dispatchEvent(new dom.Event('input', { bubbles: true }) as unknown as Event);
   });
-  const save = [...root.querySelectorAll('button')].find(
-    button => button.textContent === 'Save search'
-  )!;
+  const save = root.querySelector<HTMLButtonElement>('button[aria-label="Save search"]')!;
+  expect(save.parentElement).toBe(input.parentElement);
   await act(async () => save.click());
   expect(dom.localStorage.getItem('archon.console.savedProjectSearches')).toBe('["alpha"]');
   await unmount?.();

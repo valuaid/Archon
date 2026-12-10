@@ -8,7 +8,16 @@ import {
   type ReactElement,
 } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router';
-import { ChartLine, Factory, Inbox, Settings, PenTool, type LucideIcon } from 'lucide-react';
+import {
+  ChartLine,
+  Factory,
+  Inbox,
+  Settings,
+  PenTool,
+  Plus,
+  BookmarkPlus,
+  type LucideIcon,
+} from 'lucide-react';
 import { SessionMenu } from '@/components/auth/SessionMenu';
 import { ProjectRow } from './ProjectRow';
 import { EnvVarsDialog } from './EnvVarsDialog';
@@ -148,14 +157,49 @@ function SavedSearches({
   }
   return (
     <>
-      <button
-        type="button"
-        disabled={!canSave}
-        onClick={() => void updateSavedSearches([...savedSearches, query.trim()])}
-        className="mt-2 text-console-11 text-text-secondary hover:text-text-primary disabled:opacity-50"
+      <div
+        className="flex h-8.5 items-center gap-2 rounded-lg border bg-surface px-2.5 text-text-tertiary transition-colors focus-within:text-text-secondary"
+        style={{ borderColor: 'var(--border)' }}
       >
-        Save search
-      </button>
+        <span aria-hidden className="font-mono text-console-12 leading-none">
+          ⌕
+        </span>
+        <input
+          value={query}
+          onChange={e => {
+            setQuery(e.target.value);
+          }}
+          aria-label="Filter projects"
+          placeholder="Filter projects…"
+          spellCheck={false}
+          className="min-w-0 flex-1 bg-transparent text-console-13 text-text-primary outline-none placeholder:text-text-tertiary"
+        />
+        {query.length > 0 ? (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('');
+            }}
+            title="Clear"
+            aria-label="Clear filter"
+            className="rounded p-0.5 text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-primary"
+          >
+            <span aria-hidden className="text-console-11 leading-none">
+              ✕
+            </span>
+          </button>
+        ) : null}
+        <button
+          type="button"
+          disabled={!canSave}
+          onClick={() => void updateSavedSearches([...savedSearches, query.trim()])}
+          aria-label="Save search"
+          title="Save search"
+          className="shrink-0 rounded p-0.5 text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-primary disabled:opacity-50"
+        >
+          <BookmarkPlus aria-hidden className="h-4 w-4" />
+        </button>
+      </div>
       {savedSearches.length > 0 ? (
         <div
           aria-label="Saved searches"
@@ -171,7 +215,7 @@ function SavedSearches({
                 title={search}
                 aria-pressed={normalizedQuery === search.toLowerCase()}
                 onClick={() => setQuery(search)}
-                className={`min-w-0 truncate rounded-l-full px-2 py-1 ${normalizedQuery === search.toLowerCase() ? 'text-text-primary font-semibold' : 'text-text-secondary'}`}
+                className={`min-w-0 truncate rounded-l-full pl-2 pr-0.5 py-1 ${normalizedQuery === search.toLowerCase() ? 'text-text-primary font-semibold' : 'text-text-secondary'}`}
               >
                 {search}
               </button>
@@ -181,7 +225,7 @@ function SavedSearches({
                 onClick={() =>
                   void updateSavedSearches(savedSearches.filter(item => item !== search))
                 }
-                className="shrink-0 rounded-r-full px-2 py-1 text-text-tertiary hover:text-text-primary"
+                className="shrink-0 rounded-r-full pl-0.5 pr-2 py-1 text-text-tertiary hover:text-text-primary"
               >
                 ×
               </button>
@@ -330,8 +374,6 @@ export function ProjectRail({ onAddProject }: ProjectRailProps): ReactElement {
 
   const { data: projects, error } = useEntity<Project[]>(K.projects, () => skill.listProjects());
 
-  const allSelected = scope === 'all';
-
   const removeProject = useCallback(
     async (projectId: string): Promise<void> => {
       await removeProjectFromRail(projectId, extractProjectId(location.pathname), {
@@ -432,67 +474,17 @@ export function ProjectRail({ onAddProject }: ProjectRailProps): ReactElement {
           <span className="rounded-full border border-border bg-surface-elevated px-2 py-px font-mono text-console-11 font-bold text-text-secondary">
             {(projects ?? []).length}
           </span>
-        </div>
-        <div
-          className="flex h-8.5 items-center gap-2 rounded-lg border bg-surface px-2.5 text-text-tertiary transition-colors focus-within:text-text-secondary"
-          style={{ borderColor: 'var(--border)' }}
-        >
-          <span aria-hidden className="font-mono text-console-12 leading-none">
-            ⌕
-          </span>
-          <input
-            value={query}
-            onChange={e => {
-              setQuery(e.target.value);
-            }}
-            aria-label="Filter projects"
-            placeholder="Filter projects…"
-            spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent text-console-13 text-text-primary outline-none placeholder:text-text-tertiary"
-          />
-          {query.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => {
-                setQuery('');
-              }}
-              title="Clear"
-              aria-label="Clear filter"
-              className="rounded p-0.5 text-text-tertiary transition-colors hover:bg-surface-hover hover:text-text-primary"
-            >
-              <span aria-hidden className="text-console-11 leading-none">
-                ✕
-              </span>
-            </button>
-          ) : null}
+          <button
+            type="button"
+            onClick={onAddProject}
+            title="Add project"
+            aria-label="Add project"
+            className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-accent-bright transition-colors hover:border-accent-bright/50 hover:bg-surface-hover"
+          >
+            <Plus aria-hidden className="h-4 w-4" />
+          </button>
         </div>
         <SavedSearches query={query} setQuery={setQuery} />
-      </div>
-
-      {/* ALL scope */}
-      <div className="px-2.5">
-        <button
-          type="button"
-          onClick={() => {
-            navigate('/console');
-          }}
-          title="All projects"
-          aria-label="All projects"
-          aria-pressed={allSelected}
-          className={`relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-console-13 font-medium transition-colors ${
-            allSelected
-              ? 'bg-surface-elevated text-text-primary'
-              : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
-          }`}
-        >
-          {allSelected ? (
-            <span
-              aria-hidden
-              className="brand-bar pointer-events-none absolute -left-px bottom-2.25 top-2.25 w-0.75 rounded-r"
-            />
-          ) : null}
-          <span>All projects</span>
-        </button>
       </div>
 
       {/* Grouped project list */}
@@ -539,22 +531,6 @@ export function ProjectRail({ onAddProject }: ProjectRailProps): ReactElement {
               : `No projects match “${query}”.`}
           </div>
         ) : null}
-      </div>
-
-      {/* Add project */}
-      <div className="border-t border-border p-3">
-        <button
-          type="button"
-          onClick={onAddProject}
-          title="Add project"
-          aria-label="Add project"
-          className="flex w-full items-center gap-2.5 rounded-lg border border-border bg-surface px-3 py-2.5 text-left text-console-13 font-semibold text-text-secondary transition-colors hover:border-accent-bright/50 hover:bg-surface-hover hover:text-text-primary"
-        >
-          <span aria-hidden="true" className="text-base leading-none text-accent-bright">
-            +
-          </span>
-          <span>Add project</span>
-        </button>
       </div>
 
       {/* Console navigation */}
