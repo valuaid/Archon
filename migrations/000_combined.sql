@@ -683,8 +683,8 @@ COMMENT ON TABLE remote_agent_schema_version IS
 -- against packages/server/src/auth/instance.ts (modelName-renamed to the
 -- `remote_agent_auth_*` prefix), then made idempotent with IF NOT EXISTS so the
 -- bundled-schema auto-apply on startup converges. Better Auth owns these tables
--- and the column shape (text ids, camelCase columns) — Archon never queries them
--- directly; a session is mapped to the canonical remote_agent_users row via
+-- and the column shape (text ids, camelCase columns). At runtime Archon uses
+-- Better Auth APIs; a session is mapped to the canonical remote_agent_users row via
 -- user_identities('web', <betterAuthUserId>). Always created on Postgres (the
 -- IF NOT EXISTS apply runs on every boot); populated only when web auth is
 -- enabled (BETTER_AUTH_SECRET + DATABASE_URL), harmless empty tables otherwise.
@@ -697,6 +697,31 @@ CREATE TABLE IF NOT EXISTS remote_agent_auth_user (
   "createdAt" timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL,
   "updatedAt" timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
+
+ALTER TABLE remote_agent_auth_user
+  ADD COLUMN IF NOT EXISTS theme text,
+  ADD COLUMN IF NOT EXISTS "savedProjectSearches" jsonb;
+
+-- Carry forward preferences from development builds that stored them by Archon user ID.
+DO $$
+BEGIN
+  IF to_regclass('remote_agent_user_preferences') IS NOT NULL THEN
+    UPDATE remote_agent_auth_user AS account
+    SET theme = prefs.theme
+    FROM remote_agent_user_identities AS identity
+    JOIN remote_agent_user_preferences AS prefs ON prefs.user_id = identity.user_id
+    WHERE identity.platform = 'web' AND identity.platform_user_id = account.id
+      AND account.theme IS NULL AND prefs.theme IN ('light', 'dark');
+  END IF;
+  IF to_regclass('remote_agent_user_project_searches') IS NOT NULL THEN
+    UPDATE remote_agent_auth_user AS account
+    SET "savedProjectSearches" = prefs.searches::jsonb
+    FROM remote_agent_user_identities AS identity
+    JOIN remote_agent_user_project_searches AS prefs ON prefs.user_id = identity.user_id
+    WHERE identity.platform = 'web' AND identity.platform_user_id = account.id
+      AND account."savedProjectSearches" IS NULL;
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS remote_agent_auth_session (
   "id" text NOT NULL PRIMARY KEY,

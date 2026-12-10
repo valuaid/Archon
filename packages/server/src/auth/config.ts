@@ -143,6 +143,8 @@ export function isArchonOwnedAuthPath(path: string): boolean {
     path.startsWith('/api/auth/github/') ||
     path === '/api/auth/providers' ||
     path.startsWith('/api/auth/providers/') ||
+    path === '/api/auth/me/preferences' ||
+    path === '/api/auth/me/project-searches' ||
     path === '/api/auth/me/ai-prefs' ||
     path.startsWith('/api/auth/me/ai-prefs/')
   );

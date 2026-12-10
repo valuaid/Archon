@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { ThemeContext } from '../../lib/theme';
 /**
  * The builder canvas: a controlled `ReactFlow` over nodes/edges derived from
  * the editor state. The canvas owns no workflow data — every change (drag,
@@ -351,13 +353,15 @@ function CanvasInner({
     ]
   );
 
+  const theme = useContext(ThemeContext);
+
   return (
     <div className="relative h-full w-full" onContextMenu={handleCanvasContextMenu}>
       <ReactFlow<BuilderFlowNode, BuilderFlowEdge>
         nodes={nodes}
         edges={edges}
         nodeTypes={NODE_TYPES}
-        colorMode="dark"
+        colorMode={theme}
         fitView
         minZoom={0.2}
         snapToGrid

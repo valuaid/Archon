@@ -138,3 +138,11 @@
 .console-root [data-doc-panel="panel"] {
   box-shadow: var(--card-depth);
 }
+
+html[data-console-theme="light"] .console-root {
+  --card-depth: 0 1px 3px oklch(0 0 0 / 0.12);
+  --card-depth-hover: 0 4px 12px oklch(0 0 0 / 0.16);
+  --canvas-texture:
+    radial-gradient(circle, oklch(0 0 0 / 0.1) 1px, transparent 1.5px) 0 0 / 24px 24px,
+    var(--surface-inset);
+}

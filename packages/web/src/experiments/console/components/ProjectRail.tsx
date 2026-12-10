@@ -1,4 +1,12 @@
-import { Fragment, useCallback, useMemo, useRef, useState, type ReactElement } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router';
 import { ChartLine, Factory, Inbox, Settings, PenTool, type LucideIcon } from 'lucide-react';
 import { SessionMenu } from '@/components/auth/SessionMenu';
@@ -11,6 +19,8 @@ import { forgeOverview, useProjectForge } from '../lib/project-forge';
 import * as skill from '../skills';
 import type { Project } from '../primitives/project';
 import { withBasePath } from '@/lib/base-path';
+import { useAuthStatus } from '@/lib/auth-status';
+import { HttpError, requestJson } from '../lib/http';
 
 interface ProjectRailProps {
   onAddProject: () => void;
@@ -76,20 +86,64 @@ function SavedSearches({
   query: string;
   setQuery: (query: string) => void;
 }): ReactElement {
-  const [savedSearches, setSavedSearches] = useState<string[]>(readSavedSearches);
-  const [storageError, setStorageError] = useState(false);
+  const { data: status, error: statusError } = useAuthStatus();
+  const [savedSearches, setSavedSearches] = useState<string[]>([]);
+  const [storage, setStorage] = useState<'user' | 'browser' | null>(null);
+  const [storageError, setStorageError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(true);
   const normalizedQuery = query.trim().toLowerCase();
   const canSave =
+    !busy &&
+    storage !== null &&
     normalizedQuery.length > 0 &&
     !savedSearches.some(search => search.toLowerCase() === normalizedQuery);
 
-  function updateSavedSearches(searches: string[]): void {
-    setSavedSearches(searches);
+  useEffect(() => {
+    if (!status) return;
+    let active = true;
+    void requestJson('/api/auth/me/project-searches', 'get')
+      .then(result => {
+        if (!active) return;
+        setSavedSearches(result.searches);
+        setStorage('user');
+        setBusy(false);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        if (error instanceof HttpError && error.status === 401 && !status.enabled) {
+          setSavedSearches(readSavedSearches());
+          setStorage('browser');
+        } else {
+          setStorageError('Could not load saved searches.');
+        }
+        setBusy(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [status]);
+
+  async function updateSavedSearches(searches: string[]): Promise<void> {
+    if (storage === 'browser') {
+      setSavedSearches(searches);
+      try {
+        localStorage.setItem(SAVED_SEARCHES_KEY, JSON.stringify(searches));
+        setStorageError(null);
+      } catch {
+        setStorageError('Saved searches could not be stored in this browser.');
+      }
+      return;
+    }
+    if (storage !== 'user') return;
+    setBusy(true);
+    setStorageError(null);
     try {
-      localStorage.setItem(SAVED_SEARCHES_KEY, JSON.stringify(searches));
-      setStorageError(false);
+      await requestJson('/api/auth/me/project-searches', 'patch', { body: { searches } });
+      setSavedSearches(searches);
     } catch {
-      setStorageError(true);
+      setStorageError('Could not save your searches.');
+    } finally {
+      setBusy(false);
     }
   }
   return (
@@ -97,7 +151,7 @@ function SavedSearches({
       <button
         type="button"
         disabled={!canSave}
-        onClick={() => updateSavedSearches([...savedSearches, query.trim()])}
+        onClick={() => void updateSavedSearches([...savedSearches, query.trim()])}
         className="mt-2 text-console-11 text-text-secondary hover:text-text-primary disabled:opacity-50"
       >
         Save search
@@ -124,7 +178,9 @@ function SavedSearches({
               <button
                 type="button"
                 aria-label={`Remove saved search ${search}`}
-                onClick={() => updateSavedSearches(savedSearches.filter(item => item !== search))}
+                onClick={() =>
+                  void updateSavedSearches(savedSearches.filter(item => item !== search))
+                }
                 className="shrink-0 rounded-r-full px-2 py-1 text-text-tertiary hover:text-text-primary"
               >
                 ×
@@ -133,9 +189,9 @@ function SavedSearches({
           ))}
         </div>
       ) : null}
-      {storageError ? (
+      {storageError || statusError ? (
         <p role="status" className="mt-1 text-console-11 text-error">
-          Saved searches could not be stored in this browser.
+          {storageError ?? 'Could not load authentication status.'}
         </p>
       ) : null}
     </>

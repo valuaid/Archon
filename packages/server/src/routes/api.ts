@@ -57,6 +57,7 @@ import { registerProviderRoutes } from './api.providers';
 import { registerAttentionStreamRoute, registerRunAttentionRoutes } from './api.run-attention';
 import { registerRunCleanupRoutes, registerRunControlRoutes } from './api.run-control';
 import { registerRunGateRoutes } from './api.run-gates';
+import { registerUserPreferenceRoutes } from './api.user-preferences';
 import { registerUserAiPrefsRoutes } from './api.user-ai-prefs';
 import { registerWebPushRoutes } from './api.web-push';
 import { registerWorkflowRunLaunchRoute } from './api.workflow-run-launch';
@@ -146,6 +147,7 @@ export function registerApiRoutes(
   registerAuthRoutes(app);
   registerProviderKeyRoutes(app);
   registerUserAiPrefsRoutes(app);
+  registerUserPreferenceRoutes(app);
   registerConversationRoutes(app, { dispatchToOrchestrator });
   registerMessageRoutes(app, { webAdapter, dispatchToOrchestrator, lockManager });
   registerCodebaseRoutes(app, registration);

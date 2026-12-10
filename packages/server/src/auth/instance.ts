@@ -21,6 +21,8 @@ import { Pool } from 'pg';
 import { createLogger } from '@archon/paths';
 import { isWebAuthEnabled, parseAllowedEmails, isEmailAllowed, getSignupMode } from './config';
 
+export const userThemeValues = ['light', 'dark'] as const;
+
 const log = createLogger('web-auth');
 
 /** The configured Better Auth instance type (inferred — no hand-written shape). */
@@ -96,7 +98,13 @@ function buildAuth(env: NodeJS.ProcessEnv) {
     // `disabled` (no allowlist + no ARCHON_AUTH_OPEN_SIGNUP=true). The allowlist
     // hook below is the belt-and-suspenders for `allowlist` mode.
     emailAndPassword: { enabled: true, disableSignUp: signupDisabled },
-    user: { modelName: 'remote_agent_auth_user' },
+    user: {
+      modelName: 'remote_agent_auth_user',
+      additionalFields: {
+        theme: { type: [...userThemeValues], required: false },
+        savedProjectSearches: { type: 'string[]', required: false },
+      },
+    },
     session: { modelName: 'remote_agent_auth_session' },
     account: { modelName: 'remote_agent_auth_account' },
     verification: { modelName: 'remote_agent_auth_verification' },

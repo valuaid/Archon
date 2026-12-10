@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { installDom } from '../factory/test-dom.test-helpers';
 import { set, invalidate } from '../store/cache';
 import { K } from '../store/keys';
+import { AUTH_STATUS_KEY } from '@/lib/auth-status';
 
 const { dom, mount } = await installDom();
 const { ProjectRail } = await import('./ProjectRail');
@@ -21,6 +22,11 @@ afterEach(async () => {
 });
 
 test('saved searches filter projects and persist across remounts', async () => {
+  set(AUTH_STATUS_KEY, { enabled: false, signup: 'disabled' });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = Object.assign(async () => new Response('{}', { status: 401 }), {
+    preconnect: originalFetch.preconnect,
+  });
   set(K.projects, [
     { id: '1', name: 'team/alpha', path: '/alpha', kind: 'folder', itemPacks: [] },
     { id: '2', name: 'team/beta', path: '/beta', kind: 'folder', itemPacks: [] },
@@ -62,4 +68,42 @@ test('saved searches filter projects and persist across remounts', async () => {
     root.querySelector<HTMLButtonElement>('[aria-label="Remove saved search alpha"]')!.click()
   );
   expect(dom.localStorage.getItem('archon.console.savedProjectSearches')).toBe('[]');
+  globalThis.fetch = originalFetch;
+});
+
+test('authenticated searches are saved and restored from the account', async () => {
+  set(AUTH_STATUS_KEY, { enabled: true, signup: 'open' });
+  set(K.projects, []);
+  set(K.railAttention, { runs: [], stuck: [], entries: [], asks: [], degraded: [] });
+  let searches = ['team'];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = Object.assign(
+    async (url: RequestInfo | URL, options?: RequestInit) => {
+      if (String(url).includes('/api/auth/me/project-searches')) {
+        if (options?.method === 'PATCH') searches = JSON.parse(String(options.body)).searches;
+        return Response.json({ searches });
+      }
+      return new Response('{}', { status: 401 });
+    },
+    { preconnect: originalFetch.preconnect }
+  );
+  const result = await mount(
+    <MemoryRouter>
+      <ProjectRail onAddProject={() => {}} />
+    </MemoryRouter>
+  );
+  unmount = result.unmount;
+  const pill = result.container.querySelector<HTMLButtonElement>('button[title="team"]')!;
+  await act(async () => pill.click());
+  expect(
+    result.container.querySelector<HTMLInputElement>('input[aria-label="Filter projects"]')?.value
+  ).toBe('team');
+  await act(async () =>
+    result.container
+      .querySelector<HTMLButtonElement>('[aria-label="Remove saved search team"]')!
+      .click()
+  );
+  expect(searches).toEqual([]);
+  expect(dom.localStorage.getItem('archon.console.savedProjectSearches')).toBeNull();
+  globalThis.fetch = originalFetch;
 });
