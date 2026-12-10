@@ -58,6 +58,90 @@ function ownerOf(name: string): string {
   return idx === -1 ? name : name.slice(0, idx);
 }
 
+const SAVED_SEARCHES_KEY = 'archon.console.savedProjectSearches';
+
+function readSavedSearches(): string[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(SAVED_SEARCHES_KEY) ?? '[]');
+    return Array.isArray(value) && value.every(item => typeof item === 'string') ? value : [];
+  } catch {
+    return [];
+  }
+}
+
+function SavedSearches({
+  query,
+  setQuery,
+}: {
+  query: string;
+  setQuery: (query: string) => void;
+}): ReactElement {
+  const [savedSearches, setSavedSearches] = useState<string[]>(readSavedSearches);
+  const [storageError, setStorageError] = useState(false);
+  const normalizedQuery = query.trim().toLowerCase();
+  const canSave =
+    normalizedQuery.length > 0 &&
+    !savedSearches.some(search => search.toLowerCase() === normalizedQuery);
+
+  function updateSavedSearches(searches: string[]): void {
+    setSavedSearches(searches);
+    try {
+      localStorage.setItem(SAVED_SEARCHES_KEY, JSON.stringify(searches));
+      setStorageError(false);
+    } catch {
+      setStorageError(true);
+    }
+  }
+  return (
+    <>
+      <button
+        type="button"
+        disabled={!canSave}
+        onClick={() => updateSavedSearches([...savedSearches, query.trim()])}
+        className="mt-2 text-console-11 text-text-secondary hover:text-text-primary disabled:opacity-50"
+      >
+        Save search
+      </button>
+      {savedSearches.length > 0 ? (
+        <div
+          aria-label="Saved searches"
+          className="mt-2 flex max-h-24 flex-wrap gap-1 overflow-y-auto"
+        >
+          {savedSearches.map(search => (
+            <div
+              key={search}
+              className="flex max-w-full items-center rounded-full border border-border bg-surface-elevated text-console-11"
+            >
+              <button
+                type="button"
+                title={search}
+                aria-pressed={normalizedQuery === search.toLowerCase()}
+                onClick={() => setQuery(search)}
+                className={`min-w-0 truncate rounded-l-full px-2 py-1 ${normalizedQuery === search.toLowerCase() ? 'text-text-primary font-semibold' : 'text-text-secondary'}`}
+              >
+                {search}
+              </button>
+              <button
+                type="button"
+                aria-label={`Remove saved search ${search}`}
+                onClick={() => updateSavedSearches(savedSearches.filter(item => item !== search))}
+                className="shrink-0 rounded-r-full px-2 py-1 text-text-tertiary hover:text-text-primary"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {storageError ? (
+        <p role="status" className="mt-1 text-console-11 text-error">
+          Saved searches could not be stored in this browser.
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 const RAIL_WIDTH_KEY = 'archon.console.railWidth';
 const RAIL_MIN = 232;
 const RAIL_MAX = 440;
@@ -326,6 +410,7 @@ export function ProjectRail({ onAddProject }: ProjectRailProps): ReactElement {
             </button>
           ) : null}
         </div>
+        <SavedSearches query={query} setQuery={setQuery} />
       </div>
 
       {/* ALL scope */}
