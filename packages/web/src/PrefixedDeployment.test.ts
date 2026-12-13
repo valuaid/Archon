@@ -149,6 +149,12 @@ describe('the app under a base path', () => {
         if (!path.startsWith('/tools/archon/')) return new Response(null, { status: 404 });
         if (path.endsWith('/api/auth/status')) return Response.json({ enabled: authEnabled });
         if (path.endsWith('/api/auth/get-session')) return Response.json(null);
+        if (
+          path.endsWith('/api/auth/me/preferences') ||
+          path.endsWith('/api/auth/me/project-searches')
+        ) {
+          return new Response(null, { status: 401 });
+        }
         if (path.endsWith('/api/health')) return Response.json(HEALTH);
         if (path.endsWith('/api/config')) return Response.json(CONFIG);
         if (path.endsWith(`/api/workflows/runs/${RUN.run.id}`)) return Response.json(RUN);
@@ -208,6 +214,8 @@ describe('the app under a base path', () => {
     expect(location.pathname).toBe('/tools/archon/console');
     expect(requested.some(url => url.includes('/api/stream/'))).toBe(true);
     expect(requested.some(url => url.includes('/api/dashboard/'))).toBe(true);
+    expect(requested).toContain('/tools/archon/api/auth/me/preferences');
+    expect(requested).toContain('/tools/archon/api/auth/me/project-searches');
     expect(requested.filter(url => !underBasePath(url))).toEqual([]);
     // Every root-relative URL the page renders: links, the sidebar logo, avatars.
     const pageUrls = [...document.querySelectorAll('[href^="/"], [src^="/"]')].map(

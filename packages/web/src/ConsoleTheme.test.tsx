@@ -1,13 +1,14 @@
+// @archon-test-isolated
 import { afterAll, expect, test } from 'bun:test';
 import { act } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { installDom } from './factory/test-dom.test-helpers';
-import { set } from './store/cache';
-import { K } from './store/keys';
+import { installDom } from './experiments/console/factory/test-dom.test-helpers';
+import { set } from './experiments/console/store/cache';
+import { K } from './experiments/console/store/keys';
 import { AUTH_STATUS_KEY } from '@/lib/auth-status';
 
 const { dom, mount } = await installDom();
-const { ConsoleApp } = await import('./ConsoleApp');
+const { ConsoleApp } = await import('./experiments/console/ConsoleApp');
 const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: dom.localStorage });
 afterAll(() => {
